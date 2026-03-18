@@ -1,0 +1,64 @@
+services:
+  app:
+    container_name: app
+    build:
+      context: .
+      dockerfile: dockerfile
+    env_file:
+      - ./.env
+    ports:
+      - 8000:8000
+    networks:
+      - app_network
+    command: "uvicorn --factory app.presentation.api.main:create_app --reload --host 0.0.0.0 --port 8000"
+
+    healthcheck:
+      test: [ "CMD", "curl", "--fail", "http://localhost:8000/v1/healthcheck" ]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  migrations:
+    container_name: migrations
+    build:
+      context: .
+      dockerfile: dockerfile
+    command: alembic upgrade head
+    env_file:
+      - ./.env
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - app_network
+
+  postgres:
+    container_name: postgres
+    image: postgres:15-alpine
+    environment:
+      - POSTGRES_USER=${DB__USERNAME?:}
+      - POSTGRES_PASSWORD=${DB__PASSWORD?:}
+      - POSTGRES_DB=${DB__NAME?:}
+    networks:
+      - app_network
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - 5432:5432
+    healthcheck:
+      test: pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+networks:
+  app_network:
+    name: app_network
+    driver: bridge
+
+volumes:
+  postgres_data:

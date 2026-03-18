@@ -1,0 +1,10 @@
+*.pyc
+__pycache__/
+
+/.vscode
+/.pytest_cache
+git
+.git
+.env
+.venv
+poetry.lock
